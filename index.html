@@ -1,0 +1,432 @@
+<!DOCTYPE html>
+<html>
+<head>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="theme-color" content="#FF8A3D">
+<meta name="apple-mobile-web-app-title" content="Rewards">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Family Rewards – Parent</title>
+<script src="config.js"></script>
+<meta charset="utf-8">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;800;900&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#FFF8EC; --card:#FFFFFF; --ink:#2B2A33; --mute:#8A8794; --line:#F0E6D6;
+    --orange:#FF8A3D; --orange-soft:#FFE7D6; --teal:#17A398; --teal-soft:#D9F3EF;
+    --gold:#F5B700; --red:#E5484D; --radius:18px;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  body{margin:0;font-family:'Nunito',system-ui,sans-serif;background:var(--bg);color:var(--ink);padding-bottom:96px}
+  header{position:sticky;top:0;z-index:5;background:var(--bg);padding:14px 16px 8px;border-bottom:1px solid var(--line)}
+  .top{display:flex;justify-content:space-between;align-items:center}
+  h1{margin:0;font-size:21px;font-weight:900}
+  .me{border:0;background:var(--line);border-radius:20px;padding:6px 10px;font:inherit;font-size:12px;font-weight:800;color:var(--ink);cursor:pointer}
+  .kids{display:flex;gap:8px;margin-top:10px;overflow-x:auto}
+  .kid{flex:1;min-width:130px;border:2px solid var(--line);background:var(--card);border-radius:14px;padding:8px 10px;text-align:left;font:inherit;cursor:pointer}
+  .kid.on{border-color:var(--orange);background:var(--orange-soft)}
+  .kid b{display:block;font-size:15px}
+  .kid small{color:var(--mute);font-weight:700}
+  main{padding:14px 16px;max-width:720px;margin:0 auto}
+  .card{background:var(--card);border-radius:var(--radius);padding:14px;margin-bottom:12px;box-shadow:0 2px 0 var(--line)}
+  h2{font-size:17px;margin:0 0 10px;font-weight:900}
+  h3{font-size:14px;margin:14px 0 8px;color:var(--mute);text-transform:uppercase;letter-spacing:.5px}
+  .datebar{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:12px}
+  .datebar b{font-size:16px}
+  .stats{display:flex;gap:10px}
+  .stat{flex:1;border-radius:14px;padding:10px 12px;background:var(--teal-soft)}
+  .stat.o{background:var(--orange-soft)}
+  .stat small{display:block;font-weight:700;color:var(--mute);font-size:12px}
+  .stat b{font-size:26px;font-weight:900}
+  .bar{height:10px;background:var(--line);border-radius:9px;overflow:hidden;margin-top:10px}
+  .bar i{display:block;height:100%;background:var(--teal);border-radius:9px}
+  .task{display:flex;align-items:center;gap:12px;width:100%;border:2px solid var(--line);background:var(--card);border-radius:14px;padding:12px;margin-bottom:8px;font:inherit;text-align:left;cursor:pointer}
+  .task .tick{width:30px;height:30px;border-radius:50%;border:3px solid var(--line);flex:none;display:grid;place-items:center;font-size:16px;color:#fff}
+  .task.done{border-color:var(--teal);background:var(--teal-soft)}
+  .task.done .tick{background:var(--teal);border-color:var(--teal)}
+  .task span{flex:1;font-weight:700}
+  .pts{font-weight:900;color:var(--orange);white-space:nowrap}
+  .row{display:flex;align-items:center;gap:8px}
+  .item{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--line)}
+  .item:last-child{border-bottom:0}
+  .emo{font-size:26px;width:36px;text-align:center}
+  .grow{flex:1;min-width:0}
+  .grow b{display:block}
+  .grow small{color:var(--mute)}
+  button.btn{border:0;border-radius:12px;padding:9px 14px;font:inherit;font-weight:800;background:var(--orange);color:#fff;cursor:pointer;white-space:nowrap}
+  button.btn.teal{background:var(--teal)}
+  button.btn.ghost{background:var(--line);color:var(--ink)}
+  button.btn.red{background:#FDE2E2;color:var(--red)}
+  button.btn:disabled{background:var(--line);color:var(--mute);cursor:default}
+  button.icon{border:0;background:var(--line);border-radius:10px;width:36px;height:36px;font-size:16px;cursor:pointer}
+  input,select{font:inherit;border:2px solid var(--line);border-radius:10px;padding:8px 10px;background:#fff;color:var(--ink);min-width:0}
+  input:focus,select:focus{outline:none;border-color:var(--orange)}
+  .w-emo{width:56px;text-align:center}
+  .w-num{width:76px}
+  .full{width:100%}
+  .jar{display:flex;align-items:center;gap:14px}
+  .jar .big{font-size:46px}
+  .jar b{font-size:30px;font-weight:900}
+  .tag{font-size:11px;font-weight:800;padding:2px 8px;border-radius:20px;background:var(--teal-soft);color:var(--teal)}
+  .tag.o{background:var(--orange-soft);color:var(--orange)}
+  .link{font-size:12px;word-break:break-all;background:var(--bg);padding:8px;border-radius:10px;margin-top:6px}
+  .empty{color:var(--mute);text-align:center;padding:16px}
+  .note{font-size:13px;color:var(--mute);margin:6px 0 0}
+  nav{position:fixed;bottom:0;left:0;right:0;background:#fff;border-top:1px solid var(--line);display:flex;padding:6px 4px calc(6px + env(safe-area-inset-bottom));z-index:6}
+  nav button{flex:1;border:0;background:none;font:inherit;font-size:11px;font-weight:800;color:var(--mute);padding:4px 0;cursor:pointer}
+  nav button i{display:block;font-style:normal;font-size:22px}
+  nav button.on{color:var(--orange)}
+  #toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:var(--ink);color:#fff;padding:10px 16px;border-radius:12px;font-weight:700;opacity:0;transition:.25s;pointer-events:none;z-index:9;max-width:90%;text-align:center}
+  #toast.show{opacity:1}
+  #busy{position:fixed;top:0;left:0;height:3px;width:0;background:var(--orange);z-index:10;transition:width 1.5s}
+  #busy.on{width:85%}
+  .modal{position:fixed;inset:0;background:rgba(43,42,51,.45);display:grid;place-items:center;z-index:8;padding:20px}
+  .modal.hide{display:none}
+  .modal .box{background:#fff;border-radius:var(--radius);padding:18px;max-width:360px;width:100%}
+  .modal p{font-weight:700;margin:0 0 14px;font-size:16px}
+  .modal .row{justify-content:flex-end}
+  .lock{text-align:center;padding:50px 20px}
+  .lock .big{font-size:56px}
+  #boot{text-align:center;padding:60px 20px;color:var(--mute);font-weight:700}
+</style>
+</head>
+<body>
+<div id="busy"></div>
+<header>
+  <div class="top"><h1>⭐ Family Rewards</h1><button id="me" class="me" onclick="askWho()"></button></div>
+  <div id="kids" class="kids"></div>
+</header>
+<main id="view"><div id="boot">Loading… ⏳</div></main>
+<nav id="nav">
+  <button data-t="today" class="on"><i>✅</i>Today</button>
+  <button data-t="shop"><i>🎁</i>Redeem</button>
+  <button data-t="jar"><i>🫙</i>Team Jar</button>
+  <button data-t="tasks"><i>📝</i>Tasks</button>
+  <button data-t="more"><i>⚙️</i>Settings</button>
+</nav>
+<div id="toast"></div>
+<div id="who" class="modal hide"><div class="box"><p>👋 Who is using this phone?</p>
+  <input id="whoName" class="full" maxlength="20" placeholder="e.g. Abah or Ummi">
+  <p class="note" style="margin:8px 0 14px;font-weight:400">Shown in the history, e.g. "by Abah". Asked once per phone.</p>
+  <div class="row"><button class="btn" onclick="saveWho()">Save</button></div></div></div>
+<div id="modal" class="modal hide"><div class="box"><p id="mtext"></p>
+  <div class="row"><button class="btn ghost" id="mno">Cancel</button><button class="btn" id="myes">Yes</button></div></div></div>
+
+<script>
+let D = null, tab = 'today', kid = null, viewDate = null;
+
+/* ---------- secret parent code + server bridge ---------- */
+const CFG = window.FR_CONFIG || {};
+const INJ = '__PCODE__';                                   // filled in by the Apps Script backup page
+const ON_GITHUB = !(window.google && google.script && google.script.run);
+function store(k, v) { try { if (v === undefined) return localStorage.getItem(k) || ''; localStorage.setItem(k, v); } catch (e) { return ''; } }
+const fromUrl = new URLSearchParams(location.search).get('p') || '';
+let PCODE = (/^[a-z0-9]+$/i.test(INJ) ? INJ : '') || fromUrl || store('fr.pcode');
+if (fromUrl) store('fr.pcode', fromUrl);
+
+function server(fn, args, retry) {
+  const by = store('fr.by');
+  if (!ON_GITHUB) return new Promise((res, rej) =>
+    google.script.run.withSuccessHandler(res).withFailureHandler(rej).api(fn, args, PCODE, by));
+  if (!CFG.EXEC_URL || CFG.EXEC_URL.indexOf('/exec') < 0) return Promise.reject(new Error('config.js needs the /exec link.'));
+  return fetch(CFG.EXEC_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({ fn: fn, args: args, p: PCODE, by: by }) })
+    .then(r => r.json())
+    .then(j => { if (!j.ok) throw new Error(j.error); return j.data; })
+    .catch(e => {                                          // reads retry once, changes never do
+      if (retry && e.message !== 'LOCKED') return server(fn, args, false);
+      throw e;
+    });
+}
+const $ = s => document.querySelector(s);
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const K = () => D.kids.find(k => k.KidID === kid) || {};
+const n = x => Number(x) || 0;
+
+/* ---------- server calls ---------- */
+function call(fn, ...args) {
+  $('#busy').className = 'on';
+  return server(fn, args, fn === 'getData').then(
+    r => { $('#busy').className = ''; return r; },
+    e => {
+      $('#busy').className = '';
+      const msg = (e && e.message) || String(e);
+      if (msg.indexOf('LOCKED') >= 0) locked(); else toast('⚠️ ' + msg);
+      throw e;
+    });
+}
+function locked() {
+  D = null;
+  $('#kids').style.display = 'none'; $('#nav').style.display = 'none'; $('#me').style.display = 'none';
+  $('#view').innerHTML = `<div class="lock"><div class="big">🔒</div><h2>This link isn't valid</h2>
+    <p class="note">Please open the latest parent link.</p></div>`;
+}
+function askWho() { $('#whoName').value = store('fr.by'); $('#who').className = 'modal'; $('#whoName').focus(); }
+function saveWho() {
+  const v = $('#whoName').value.trim();
+  if (!v) return toast('Please type a name');
+  store('fr.by', v); $('#who').className = 'modal hide'; if (D) render();
+}
+async function load() { try { D = await call('getData', viewDate); after(); } catch (e) {} }
+async function act(fn, ...args) {
+  try { D = await call(fn, ...args, viewDate); after(); return true; } catch (e) { return false; }
+}
+function after() {
+  viewDate = D.date;
+  if (!D.kids.find(k => k.KidID === kid)) kid = D.kids[0] && D.kids[0].KidID;
+  render();
+}
+
+/* ---------- ui helpers ---------- */
+let tt;
+function toast(msg) { const t = $('#toast'); t.textContent = msg; t.className = 'show'; clearTimeout(tt); tt = setTimeout(() => t.className = '', 2600); }
+function ask(msg) {
+  return new Promise(res => {
+    $('#mtext').textContent = msg; $('#modal').className = 'modal';
+    $('#myes').onclick = () => { $('#modal').className = 'modal hide'; res(true); };
+    $('#mno').onclick  = () => { $('#modal').className = 'modal hide'; res(false); };
+  });
+}
+function shift(d, days) {
+  const x = new Date(d + 'T00:00:00'); x.setDate(x.getDate() + days);
+  return x.getFullYear() + '-' + String(x.getMonth() + 1).padStart(2, '0') + '-' + String(x.getDate()).padStart(2, '0');
+}
+function nice(d) {
+  const x = new Date(d + 'T00:00:00');
+  return x.toLocaleDateString('en-SG', { weekday: 'short', day: 'numeric', month: 'short' });
+}
+const val = id => document.getElementById(id).value;
+
+/* ---------- render ---------- */
+function render() {
+  $('#me').textContent = '👤 ' + (store('fr.by') || 'Who are you?');
+  $('#kids').innerHTML = D.kids.map(k =>
+    `<button class="kid ${k.KidID === kid ? 'on' : ''}" onclick="kid='${k.KidID}';render()">
+       <b>${esc(k.Emoji)} ${esc(k.Name)}</b><small>⭐ ${k.balance} pts</small></button>`).join('');
+  $('#kids').style.display = (tab === 'jar' || tab === 'more') ? 'none' : 'flex';
+  document.querySelectorAll('#nav button').forEach(b => b.classList.toggle('on', b.dataset.t === tab));
+  $('#view').innerHTML = VIEWS[tab]();
+  window.scrollTo(0, 0);
+}
+
+const VIEWS = {
+  /* ===== TODAY ===== */
+  today() {
+    const k = K(), tasks = D.tasks.filter(t => t.KidID === kid), isToday = D.date === D.today;
+    const target = n(k.DailyTarget);
+    const prog = target ? `<div class="bar"><i style="width:${Math.min(100, k.dayPts / target * 100)}%"></i></div>
+      <p class="note">${k.dayPts >= target ? '🎉 Daily target reached!' : (target - k.dayPts) + ' more to reach today\'s target of ' + target}</p>` : '';
+    return `
+      <div class="datebar">
+        <button class="icon" onclick="go(-1)">◀</button>
+        <b>${isToday ? 'Today · ' : ''}${nice(D.date)}</b>
+        <button class="icon" onclick="go(1)" ${isToday ? 'disabled style="opacity:.3"' : ''}>▶</button>
+      </div>
+      <div class="card">
+        <div class="stats">
+          <div class="stat o"><small>Points ${isToday ? 'today' : 'this day'}</small><b>${k.dayPts}</b></div>
+          <div class="stat"><small>Balance</small><b>${k.balance}</b></div>
+        </div>${prog}
+      </div>
+      <h3>${esc(k.Name)}'s tasks · tap to tick</h3>
+      ${tasks.length ? tasks.map(t => {
+        const done = D.done.includes(kid + '|' + t.TaskID);
+        return `<button class="task ${done ? 'done' : ''}" onclick="act('toggleTask','${kid}','${t.TaskID}')">
+          <div class="tick">${done ? '✓' : ''}</div><span>${esc(t.Task)}</span><div class="pts">+${t.Points}</div></button>`;
+      }).join('') : `<div class="card empty">No tasks yet. Add some in 📝 Tasks.</div>`}`;
+  },
+
+  /* ===== REDEEM (solo rewards) ===== */
+  shop() {
+    const k = K(), solo = D.rewards.filter(r => r.Type !== 'Team').sort((a, b) => n(a.Cost) - n(b.Cost));
+    const hist = D.history.filter(h => h.kind === 'redeem' && h.KidID === kid).slice(0, 10);
+    return `
+      <div class="card"><div class="stats"><div class="stat o"><small>${esc(k.Name)} can spend</small><b>⭐ ${k.balance}</b></div></div></div>
+      <div class="card"><h2>🎁 Reward menu</h2>
+        ${solo.map(r => {
+          const ok = k.balance >= n(r.Cost);
+          return `<div class="item"><div class="emo">${esc(r.Emoji)}</div>
+            <div class="grow"><b>${esc(r.Reward)}</b><small>${r.Cost} pts</small></div>
+            ${ok ? `<button class="btn" onclick="doRedeem('${r.RewardID}')">Redeem</button>`
+                 : `<button class="btn" disabled>Need ${n(r.Cost) - k.balance}</button>`}</div>`;
+        }).join('') || '<div class="empty">No rewards yet. Add some in ⚙️ Settings.</div>'}
+      </div>
+      <div class="card"><h2>🧾 ${esc(k.Name)}'s recent rewards</h2>${histList(hist)}</div>`;
+  },
+
+  /* ===== TEAM JAR ===== */
+  jar() {
+    const team = D.rewards.filter(r => r.Type === 'Team').sort((a, b) => n(a.Cost) - n(b.Cost));
+    const hist = D.history.filter(h => h.kind === 'jar' || h.KidID === 'TEAM').slice(0, 12);
+    return `
+      <div class="card"><div class="jar"><div class="big">🫙</div>
+        <div><small style="color:var(--mute);font-weight:700">Team Jar</small><br><b>${D.jarTotal} pts</b></div></div></div>
+      <div class="card"><h2>➕ Add points to the jar</h2>
+        ${D.kids.map(k => `<div class="item"><div class="emo">${esc(k.Emoji)}</div>
+          <div class="grow"><b>${esc(k.Name)}</b><small>has ${k.balance} pts</small></div>
+          <input id="jar_${k.KidID}" class="w-num" type="number" min="1" inputmode="numeric" placeholder="pts">
+          <button class="btn teal" onclick="giveJar('${k.KidID}')">Add</button></div>`).join('')}
+      </div>
+      <div class="card"><h2>🏆 Team rewards</h2>
+        ${team.map(r => {
+          const ok = D.jarTotal >= n(r.Cost), pct = Math.min(100, D.jarTotal / n(r.Cost) * 100);
+          return `<div class="item"><div class="emo">${esc(r.Emoji)}</div>
+            <div class="grow"><b>${esc(r.Reward)}</b><small>${D.jarTotal} / ${r.Cost} pts</small>
+              <div class="bar"><i style="width:${pct}%"></i></div></div>
+            ${ok ? `<button class="btn" onclick="doRedeem('${r.RewardID}',true)">Redeem</button>`
+                 : `<button class="btn" disabled>${n(r.Cost) - D.jarTotal} to go</button>`}</div>`;
+        }).join('') || '<div class="empty">No team rewards yet. Add some in ⚙️ Settings.</div>'}
+      </div>
+      <div class="card"><h2>🧾 Jar history</h2>${histList(hist)}</div>`;
+  },
+
+  /* ===== TASKS (edit per child) ===== */
+  tasks() {
+    const k = K(), tasks = D.tasks.filter(t => t.KidID === kid);
+    return `
+      <div class="card"><h2>📝 ${esc(k.Name)}'s task list</h2>
+        ${tasks.map(t => `<div class="item">
+          <input id="tn_${t.TaskID}" class="grow" value="${esc(t.Task)}">
+          <input id="tp_${t.TaskID}" class="w-num" type="number" min="1" inputmode="numeric" value="${t.Points}">
+          <button class="icon" title="Save" onclick="act('saveTask',{TaskID:'${t.TaskID}',Task:val('tn_${t.TaskID}'),Points:val('tp_${t.TaskID}')}).then(ok=>ok&&toast('Saved ✓'))">💾</button>
+          <button class="icon" title="Remove" onclick="delTask('${t.TaskID}')">🗑️</button></div>`).join('')
+          || '<div class="empty">No tasks yet.</div>'}
+        <p class="note">Changing points only affects future ticks. Past points stay as they were.</p>
+      </div>
+      <div class="card"><h2>➕ New task for ${esc(k.Name)}</h2>
+        <div class="row"><input id="newTask" class="grow" placeholder="e.g. Fold my clothes">
+          <input id="newPts" class="w-num" type="number" min="1" inputmode="numeric" placeholder="pts">
+          <button class="btn" onclick="addTask()">Add</button></div>
+      </div>`;
+  },
+
+  /* ===== SETTINGS: kids, rewards, links ===== */
+  more() {
+    const url = D.settings.KidsAppUrl || '';
+    const rewardRow = r => `<div class="item">
+      <input id="re_${r.RewardID}" class="w-emo" value="${esc(r.Emoji)}">
+      <input id="rn_${r.RewardID}" class="grow" value="${esc(r.Reward)}">
+      <input id="rc_${r.RewardID}" class="w-num" type="number" min="1" inputmode="numeric" value="${r.Cost}">
+      <button class="icon" title="Save" onclick="saveRw('${r.RewardID}','${r.Type}')">💾</button>
+      <button class="icon" title="Remove" onclick="delRw('${r.RewardID}')">🗑️</button></div>`;
+    const byCost = (a, b) => n(a.Cost) - n(b.Cost);
+    return `
+      <div class="card"><h2>🎁 Reward menu <span class="tag o">Solo</span></h2>
+        ${D.rewards.filter(r => r.Type !== 'Team').sort(byCost).map(rewardRow).join('') || '<div class="empty">None yet.</div>'}
+        <h2 style="margin-top:16px">🫙 Team rewards <span class="tag">Team Jar</span></h2>
+        ${D.rewards.filter(r => r.Type === 'Team').sort(byCost).map(rewardRow).join('') || '<div class="empty">None yet.</div>'}
+        <h3>➕ New reward</h3>
+        <div class="row"><input id="nwE" class="w-emo" placeholder="🎁">
+          <input id="nwN" class="grow" placeholder="Reward name">
+          <input id="nwC" class="w-num" type="number" min="1" inputmode="numeric" placeholder="pts"></div>
+        <div class="row" style="margin-top:8px"><select id="nwT" class="grow"><option value="Solo">Solo – each child redeems</option><option value="Team">Team – paid from Team Jar</option></select>
+          <button class="btn" onclick="addRw()">Add</button></div>
+      </div>
+
+      ${D.kids.map(k => `<div class="card"><h2>${esc(k.Emoji)} ${esc(k.Name)}</h2>
+        <div class="row"><input id="ke_${k.KidID}" class="w-emo" value="${esc(k.Emoji)}">
+          <input id="kn_${k.KidID}" class="grow" value="${esc(k.Name)}" placeholder="Name">
+          <input id="ka_${k.KidID}" class="w-num" type="number" value="${esc(k.Age)}" placeholder="Age"></div>
+        <div class="row" style="margin-top:8px">
+          <select id="ks_${k.KidID}" class="grow">${['Daily', 'Every 3 days', 'Weekly', 'Monthly'].map(s =>
+            `<option ${s === k.Stage ? 'selected' : ''}>${s}</option>`).join('')}</select>
+          <input id="kt_${k.KidID}" class="w-num" type="number" min="0" value="${esc(k.DailyTarget)}" placeholder="Target"></div>
+        <p class="note">Stage = how long ${esc(k.Name)} saves before rewards. Target = daily points goal (leave blank for none).</p>
+        <div class="row" style="margin-top:8px"><button class="btn" onclick="saveK('${k.KidID}')">Save</button></div>
+        <h3>📱 ${esc(k.Name)}'s secret link</h3>
+        <div class="link">${url ? esc(url + '?k=' + k.Code) : 'Code: <b>' + esc(k.Code) + '</b> (add the Kids app URL below to see the full link)'}</div>
+        <div class="row" style="margin-top:8px"><button class="btn ghost" onclick="regen('${k.KidID}','${esc(k.Name)}')">🔄 New code</button></div>
+      </div>`).join('')}
+
+      <div class="card"><h2>🔑 Parent link</h2>
+        <div class="link">${ON_GITHUB ? esc(location.origin + location.pathname + '?p=' + PCODE) : 'Parent code: <b>' + esc(PCODE) + '</b>'}</div>
+        <p class="note">Send this link to your wife. Anyone with it can update points, so keep it between the two of you.</p>
+        <div class="row" style="margin-top:8px">
+          ${ON_GITHUB ? '<button class="btn teal" onclick="copyLink()">📋 Copy link</button>' : ''}
+          <button class="btn ghost" onclick="newParent()">🔄 New parent code</button></div>
+      </div>
+
+      <div class="card"><h2>🔗 Kids app link</h2>
+        <input id="kUrl" class="full" value="${esc(url)}" placeholder="https://m-salrashid.github.io/family-rewards-kids/">
+        <div class="row" style="margin-top:8px"><button class="btn" onclick="act('saveSetting','KidsAppUrl',val('kUrl')).then(ok=>ok&&toast('Saved ✓'))">Save</button></div>
+      </div>`;
+  }
+};
+
+function histList(list) {
+  if (!list.length) return '<div class="empty">Nothing yet.</div>';
+  const name = id => id === 'TEAM' ? '🫙 Team' : (D.kids.find(k => k.KidID === id) || {}).Name || '?';
+  return list.map(h => {
+    const txt = h.kind === 'jar' ? `${esc(name(h.KidID))} added to the jar` : `${esc(h.Reward)}`;
+    const pts = h.kind === 'jar' ? `🫙 +${h.Points}` : `−${h.Cost}`;
+    return `<div class="item"><div class="grow"><b>${txt}</b>
+      <small>${nice(h.Date)} · ${h.kind === 'redeem' ? esc(name(h.KidID)) + ' · ' : ''}by ${esc(h.By)}</small></div>
+      <div class="pts">${pts}</div>
+      <button class="icon" title="Undo" onclick="undoIt('${h.kind}','${h.kind === 'jar' ? h.JarID : h.RedID}')">↩️</button></div>`;
+  }).join('');
+}
+
+/* ---------- actions ---------- */
+function go(d) { viewDate = shift(D.date, d); load(); }
+
+async function doRedeem(rid, team) {
+  const r = D.rewards.find(x => x.RewardID === rid), k = K();
+  const who = team ? 'the Team Jar' : k.Name;
+  if (await ask(`Redeem ${r.Emoji} ${r.Reward} for ${r.Cost} points from ${who}?`))
+    if (await act('redeem', team ? 'TEAM' : kid, rid)) toast('🎉 Redeemed!');
+}
+async function giveJar(kidId) {
+  const pts = n(val('jar_' + kidId)), k = D.kids.find(x => x.KidID === kidId);
+  if (pts < 1) return toast('Enter points first');
+  if (await ask(`${k.Name} adds ${pts} points to the Team Jar?`))
+    if (await act('addToJar', kidId, pts)) toast(`💛 ${k.Name} added ${pts} points to the jar!`);
+}
+async function undoIt(kind, id) {
+  if (await ask('Undo this? Points will go back.')) if (await act('undo', kind, id)) toast('Undone ↩️');
+}
+async function addTask() {
+  if (await act('saveTask', { KidID: kid, Task: val('newTask'), Points: val('newPts') })) toast('Task added ✓');
+}
+async function delTask(id) {
+  if (await ask('Remove this task? Points already earned stay.')) if (await act('removeTask', id)) toast('Removed');
+}
+async function saveRw(id, type) {
+  if (await act('saveReward', { RewardID: id, Emoji: val('re_' + id), Reward: val('rn_' + id), Cost: val('rc_' + id), Type: type })) toast('Saved ✓');
+}
+async function addRw() {
+  if (await act('saveReward', { Emoji: val('nwE'), Reward: val('nwN'), Cost: val('nwC'), Type: val('nwT') })) toast('Reward added ✓');
+}
+async function delRw(id) {
+  if (await ask('Remove this reward from the menu?')) if (await act('removeReward', id)) toast('Removed');
+}
+async function saveK(id) {
+  if (await act('saveKid', { KidID: id, Emoji: val('ke_' + id), Name: val('kn_' + id), Age: val('ka_' + id), Stage: val('ks_' + id), DailyTarget: val('kt_' + id) })) toast('Saved ✓');
+}
+function copyLink() {
+  const link = location.origin + location.pathname + '?p=' + PCODE;
+  (navigator.clipboard ? navigator.clipboard.writeText(link) : Promise.reject()).then(
+    () => toast('Link copied 📋'), () => toast('Press and hold the link to copy it'));
+}
+async function newParent() {
+  if (!await ask('Make a new parent link? The old link stops working on every phone, including your wife\'s.')) return;
+  try {
+    const r = await call('newParentCode');
+    PCODE = r.code; store('fr.pcode', PCODE);
+    if (ON_GITHUB) history.replaceState(null, '', location.pathname + '?p=' + PCODE);
+    render(); toast('New parent link made. Send it to your wife 🔑');
+  } catch (e) {}
+}
+async function regen(id, name) {
+  if (await ask(`Make a new secret link for ${name}? The old link will stop working.`)) if (await act('newCode', id)) toast('New code made 🔄');
+}
+
+document.querySelectorAll('#nav button').forEach(b => b.onclick = () => { tab = b.dataset.t; if (D) render(); });
+if (!PCODE) locked();
+else { if (!store('fr.by')) askWho(); load(); }
+</script>
+<script>if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(function(){});</script>
+</body>
+</html>
