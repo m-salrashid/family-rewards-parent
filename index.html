@@ -89,6 +89,16 @@
   .modal .box{background:#fff;border-radius:var(--radius);padding:18px;max-width:360px;width:100%}
   .modal p{font-weight:700;margin:0 0 14px;font-size:16px}
   .modal .row{justify-content:flex-end}
+  .savebar{position:sticky;bottom:84px;z-index:4;background:var(--ink);color:#fff;border-radius:16px;padding:10px 12px;display:flex;align-items:center;gap:8px;margin-top:12px;box-shadow:0 6px 18px rgba(0,0,0,.18)}
+  .savebar span{flex:1;font-weight:800;font-size:14px}
+  .ed .item{gap:6px}
+  .ed select{padding:8px 4px}
+  .rwi{flex-wrap:wrap}
+  .rwi .sub{display:flex;gap:6px;width:100%;padding-left:62px}
+  .addrow{width:100%;border:2px dashed var(--line);background:none;border-radius:12px;padding:10px;font-weight:800;color:var(--mute);cursor:pointer;margin-top:8px}
+  .total{display:flex;align-items:baseline;gap:10px}
+  .total b{font-size:44px;font-weight:900;line-height:1}
+  .total small{font-weight:800;color:var(--mute)}
   .lock{text-align:center;padding:50px 20px}
   .lock .big{font-size:56px}
   #boot{text-align:center;padding:60px 20px;color:var(--mute);font-weight:700}
@@ -138,6 +148,9 @@ function server(fn, args, retry) {
     .then(r => r.json())
     .then(j => { if (!j.ok) throw new Error(j.error); return j.data; })
     .catch(e => {                                          // reads retry once, changes never do
+      if (fn === 'setTask' && /Unknown action/.test(e.message))   // older Code.gs still deployed
+        return server('toggleTask', args.slice(0, 3), false);
+      if (/Unknown action/.test(e.message)) throw new Error('Please paste the latest Code.gs and deploy a New version.');
       if (retry && e.message !== 'LOCKED') return server(fn, args, false);
       throw e;
     });
@@ -171,14 +184,39 @@ function saveWho() {
   if (!v) return toast('Please type a name');
   store('fr.by', v); $('#who').className = 'modal hide'; if (D) render();
 }
-async function load() { try { D = await call('getData', viewDate); after(); } catch (e) {} }
-async function act(fn, ...args) {
-  try { D = await call(fn, ...args, viewDate); after(); return true; } catch (e) { return false; }
+async function load() {
+  try { const r = await call('getData', viewDate); if (pending) return; D = r; after(true); } catch (e) {}
 }
-function after() {
+let saving = false;                                          // stops double taps on Save / Redeem / Add
+async function act(fn, ...args) {
+  if (saving) { toast('Still saving… one moment'); return false; }
+  saving = true;
+  try { D = await call(fn, ...args, viewDate); after(true); return true; }
+  catch (e) { return false; }
+  finally { saving = false; }
+}
+function after(keep) {
   viewDate = D.date;
+  if (D.date === D.today) store('fr.saved', JSON.stringify(D));   // shown instantly next time
   if (!D.kids.find(k => k.KidID === kid)) kid = D.kids[0] && D.kids[0].KidID;
-  render();
+  render(keep);
+}
+
+/* ---------- instant ticks: change the screen now, save in the background, one at a time ---------- */
+let tickQ = Promise.resolve(), pending = 0;
+function tick(taskId) {
+  const key = kid + '|' + taskId, k = K(), t = D.tasks.find(x => x.TaskID === taskId);
+  if (!t) return;
+  const done = !D.done.includes(key);
+  D.done = done ? D.done.concat(key) : D.done.filter(x => x !== key);
+  const d = done ? n(t.Points) : -n(t.Points);
+  k.balance += d; k.dayPts += d;
+  render(true);
+  const kidId = kid, date = D.date;
+  pending++;
+  tickQ = tickQ.then(() => call('setTask', kidId, taskId, date, done).then(
+    r => { pending--; if (!pending && r.date === viewDate && !dirty()) { D = r; after(true); } },
+    () => { pending--; if (!pending) load(); }));
 }
 
 /* ---------- ui helpers ---------- */
@@ -202,15 +240,16 @@ function nice(d) {
 const val = id => document.getElementById(id).value;
 
 /* ---------- render ---------- */
-function render() {
+function render(keep) {
+  const y = window.scrollY;
   $('#me').textContent = '👤 ' + (store('fr.by') || 'Who are you?');
   $('#kids').innerHTML = D.kids.map(k =>
-    `<button class="kid ${k.KidID === kid ? 'on' : ''}" onclick="kid='${k.KidID}';render()">
-       <b>${esc(k.Emoji)} ${esc(k.Name)}</b><small>⭐ ${k.balance} pts</small></button>`).join('');
+    `<button class="kid ${k.KidID === kid ? 'on' : ''}" onclick="switchKid('${k.KidID}')">
+       <b>${esc(k.Emoji)} ${esc(k.Name)}</b><small>⭐ ${k.balance} total points</small></button>`).join('');
   $('#kids').style.display = (tab === 'jar' || tab === 'more') ? 'none' : 'flex';
   document.querySelectorAll('#nav button').forEach(b => b.classList.toggle('on', b.dataset.t === tab));
   $('#view').innerHTML = VIEWS[tab]();
-  window.scrollTo(0, 0);
+  window.scrollTo(0, keep ? y : 0);
 }
 
 const VIEWS = {
@@ -227,15 +266,13 @@ const VIEWS = {
         <button class="icon" onclick="go(1)" ${isToday ? 'disabled style="opacity:.3"' : ''}>▶</button>
       </div>
       <div class="card">
-        <div class="stats">
-          <div class="stat o"><small>Points ${isToday ? 'today' : 'this day'}</small><b>${k.dayPts}</b></div>
-          <div class="stat"><small>Balance</small><b>${k.balance}</b></div>
-        </div>${prog}
+        <div class="total"><b>⭐ ${k.balance}</b><small>total points</small></div>
+        <p class="note">+${k.dayPts} earned ${isToday ? 'today' : 'on this day'}. Rewards and Team Jar gifts are taken off the total.</p>${prog}
       </div>
       <h3>${esc(k.Name)}'s tasks · tap to tick</h3>
       ${tasks.length ? tasks.map(t => {
         const done = D.done.includes(kid + '|' + t.TaskID);
-        return `<button class="task ${done ? 'done' : ''}" onclick="act('toggleTask','${kid}','${t.TaskID}')">
+        return `<button class="task ${done ? 'done' : ''}" onclick="tick('${t.TaskID}')">
           <div class="tick">${done ? '✓' : ''}</div><span>${esc(t.Task)}</span><div class="pts">+${t.Points}</div></button>`;
       }).join('') : `<div class="card empty">No tasks yet. Add some in 📝 Tasks.</div>`}`;
   },
@@ -245,7 +282,7 @@ const VIEWS = {
     const k = K(), solo = D.rewards.filter(r => r.Type !== 'Team').sort((a, b) => n(a.Cost) - n(b.Cost));
     const hist = D.history.filter(h => h.kind === 'redeem' && h.KidID === kid).slice(0, 10);
     return `
-      <div class="card"><div class="stats"><div class="stat o"><small>${esc(k.Name)} can spend</small><b>⭐ ${k.balance}</b></div></div></div>
+      <div class="card"><div class="stats"><div class="stat o"><small>${esc(k.Name)}'s total points</small><b>⭐ ${k.balance}</b></div></div></div>
       <div class="card"><h2>🎁 Reward menu</h2>
         ${solo.map(r => {
           const ok = k.balance >= n(r.Cost);
@@ -284,47 +321,36 @@ const VIEWS = {
       <div class="card"><h2>🧾 Jar history</h2>${histList(hist)}</div>`;
   },
 
-  /* ===== TASKS (edit per child) ===== */
+  /* ===== TASKS: edit the whole list, then Save all ===== */
   tasks() {
-    const k = K(), tasks = D.tasks.filter(t => t.KidID === kid);
+    const k = K(), dt = taskDraft();
     return `
-      <div class="card"><h2>📝 ${esc(k.Name)}'s task list</h2>
-        ${tasks.map(t => `<div class="item">
-          <input id="tn_${t.TaskID}" class="grow" value="${esc(t.Task)}">
-          <input id="tp_${t.TaskID}" class="w-num" type="number" min="1" inputmode="numeric" value="${t.Points}">
-          <button class="icon" title="Save" onclick="act('saveTask',{TaskID:'${t.TaskID}',Task:val('tn_${t.TaskID}'),Points:val('tp_${t.TaskID}')}).then(ok=>ok&&toast('Saved ✓'))">💾</button>
-          <button class="icon" title="Remove" onclick="delTask('${t.TaskID}')">🗑️</button></div>`).join('')
-          || '<div class="empty">No tasks yet.</div>'}
-        <p class="note">Changing points only affects future ticks. Past points stay as they were.</p>
-      </div>
-      <div class="card"><h2>➕ New task for ${esc(k.Name)}</h2>
-        <div class="row"><input id="newTask" class="grow" placeholder="e.g. Fold my clothes">
-          <input id="newPts" class="w-num" type="number" min="1" inputmode="numeric" placeholder="pts">
-          <button class="btn" onclick="addTask()">Add</button></div>
+      <div class="card ed"><h2>📝 ${esc(k.Name)}'s task list</h2>
+        ${dt.rows.map((t, i) => `<div class="item">
+          <input class="grow" value="${esc(t.Task)}" placeholder="Task name" oninput="editT(${i},'Task',this.value)">
+          <input class="w-num" type="number" min="1" inputmode="numeric" value="${esc(t.Points)}" placeholder="pts" oninput="editT(${i},'Points',this.value)">
+          <button class="icon" title="Remove" onclick="dropT(${i})">✕</button></div>`).join('') || '<div class="empty">No tasks. Tap + Add task.</div>'}
+        <button class="addrow" onclick="addT()">+ Add task</button>
+        <p class="note">Edit as many as you like, then tap Save all. New points count from the next tick.</p>
+        ${dt.dirty ? saveBar('saveTasks()', 'cancelT()') : ''}
       </div>`;
   },
 
   /* ===== SETTINGS: kids, rewards, links ===== */
   more() {
     const url = D.settings.KidsAppUrl || '';
-    const rewardRow = r => `<div class="item">
-      <input id="re_${r.RewardID}" class="w-emo" value="${esc(r.Emoji)}">
-      <input id="rn_${r.RewardID}" class="grow" value="${esc(r.Reward)}">
-      <input id="rc_${r.RewardID}" class="w-num" type="number" min="1" inputmode="numeric" value="${r.Cost}">
-      <button class="icon" title="Save" onclick="saveRw('${r.RewardID}','${r.Type}')">💾</button>
-      <button class="icon" title="Remove" onclick="delRw('${r.RewardID}')">🗑️</button></div>`;
-    const byCost = (a, b) => n(a.Cost) - n(b.Cost);
+    const dr = rewardDraft();
     return `
-      <div class="card"><h2>🎁 Reward menu <span class="tag o">Solo</span></h2>
-        ${D.rewards.filter(r => r.Type !== 'Team').sort(byCost).map(rewardRow).join('') || '<div class="empty">None yet.</div>'}
-        <h2 style="margin-top:16px">🫙 Team rewards <span class="tag">Team Jar</span></h2>
-        ${D.rewards.filter(r => r.Type === 'Team').sort(byCost).map(rewardRow).join('') || '<div class="empty">None yet.</div>'}
-        <h3>➕ New reward</h3>
-        <div class="row"><input id="nwE" class="w-emo" placeholder="🎁">
-          <input id="nwN" class="grow" placeholder="Reward name">
-          <input id="nwC" class="w-num" type="number" min="1" inputmode="numeric" placeholder="pts"></div>
-        <div class="row" style="margin-top:8px"><select id="nwT" class="grow"><option value="Solo">Solo – each child redeems</option><option value="Team">Team – paid from Team Jar</option></select>
-          <button class="btn" onclick="addRw()">Add</button></div>
+      <div class="card ed"><h2>🎁 Reward menu</h2>
+        ${dr.rows.map((r, i) => `<div class="item rwi">
+          <input class="w-emo" value="${esc(r.Emoji)}" placeholder="🎁" oninput="editR(${i},'Emoji',this.value)">
+          <input class="grow" value="${esc(r.Reward)}" placeholder="Reward name" oninput="editR(${i},'Reward',this.value)">
+          <button class="icon" title="Remove" onclick="dropR(${i})">✕</button>
+          <div class="sub"><input class="w-num" type="number" min="1" inputmode="numeric" value="${esc(r.Cost)}" placeholder="pts" oninput="editR(${i},'Cost',this.value)">
+            <select class="grow" onchange="editR(${i},'Type',this.value)"><option value="Solo" ${r.Type !== 'Team' ? 'selected' : ''}>Solo – own points</option><option value="Team" ${r.Type === 'Team' ? 'selected' : ''}>🫙 Team – from the jar</option></select></div></div>`).join('') || '<div class="empty">No rewards. Tap + Add reward.</div>'}
+        <button class="addrow" onclick="addR()">+ Add reward</button>
+        <p class="note">Solo = each son redeems from his own points. 🫙 Team = paid from the Team Jar. Tap Save all when done.</p>
+        ${dr.dirty ? saveBar('saveRewards()', 'cancelR()') : ''}
       </div>
 
       ${D.kids.map(k => `<div class="card"><h2>${esc(k.Emoji)} ${esc(k.Name)}</h2>
@@ -388,21 +414,51 @@ async function giveJar(kidId) {
 async function undoIt(kind, id) {
   if (await ask('Undo this? Points will go back.')) if (await act('undo', kind, id)) toast('Undone ↩️');
 }
-async function addTask() {
-  if (await act('saveTask', { KidID: kid, Task: val('newTask'), Points: val('newPts') })) toast('Task added ✓');
+/* ---------- edit-all-then-save drafts ---------- */
+let draftT = null, draftR = null;
+function taskDraft() {
+  if (!draftT || draftT.kid !== kid)
+    draftT = { kid: kid, dirty: false, rows: D.tasks.filter(t => t.KidID === kid).map(t => ({ TaskID: t.TaskID, Task: t.Task, Points: t.Points })) };
+  return draftT;
 }
-async function delTask(id) {
-  if (await ask('Remove this task? Points already earned stay.')) if (await act('removeTask', id)) toast('Removed');
+function rewardDraft() {
+  if (!draftR) {
+    const byCost = (a, b) => (a.Type === b.Type ? 0 : a.Type === 'Team' ? 1 : -1) || n(a.Cost) - n(b.Cost);
+    draftR = { dirty: false, rows: D.rewards.slice().sort(byCost).map(r => ({ RewardID: r.RewardID, Emoji: r.Emoji, Reward: r.Reward, Cost: r.Cost, Type: r.Type })) };
+  }
+  return draftR;
 }
-async function saveRw(id, type) {
-  if (await act('saveReward', { RewardID: id, Emoji: val('re_' + id), Reward: val('rn_' + id), Cost: val('rc_' + id), Type: type })) toast('Saved ✓');
+const dirty = () => !!((draftT && draftT.dirty) || (draftR && draftR.dirty));
+function saveBar(save, cancel) {
+  return `<div class="savebar"><span>Unsaved changes</span>
+    <button class="btn ghost" onclick="${cancel}">Cancel</button><button class="btn" onclick="${save}">💾 Save all</button></div>`;
 }
-async function addRw() {
-  if (await act('saveReward', { Emoji: val('nwE'), Reward: val('nwN'), Cost: val('nwC'), Type: val('nwT') })) toast('Reward added ✓');
+// Show the Save bar without redrawing, so the box being typed in keeps focus
+function showBar(save, cancel) { const ed = document.querySelector('.ed'); if (ed && !ed.querySelector('.savebar')) ed.insertAdjacentHTML('beforeend', saveBar(save, cancel)); }
+function markT() { if (!draftT.dirty) { draftT.dirty = true; showBar('saveTasks()', 'cancelT()'); } }
+function markR() { if (!draftR.dirty) { draftR.dirty = true; showBar('saveRewards()', 'cancelR()'); } }
+function editT(i, f, v) { draftT.rows[i][f] = v; markT(); }
+function editR(i, f, v) { draftR.rows[i][f] = v; markR(); }
+function dropT(i) { draftT.rows.splice(i, 1); draftT.dirty = true; render(true); }
+function dropR(i) { draftR.rows.splice(i, 1); draftR.dirty = true; render(true); }
+function addT() { draftT.rows.push({ Task: '', Points: '' }); draftT.dirty = true; render(true); focusLast(); }
+function addR() { draftR.rows.push({ Emoji: '🎁', Reward: '', Cost: '', Type: 'Solo' }); draftR.dirty = true; render(true); focusLast(); }
+function focusLast() { const f = document.querySelectorAll('.ed .item input.grow'); if (f.length) f[f.length - 1].focus(); }
+function cancelT() { draftT = null; render(true); }
+function cancelR() { draftR = null; render(true); }
+async function saveTasks() {
+  if (await act('saveTasksBulk', kid, draftT.rows)) { draftT = null; render(true); toast('Tasks saved ✓'); }
 }
-async function delRw(id) {
-  if (await ask('Remove this reward from the menu?')) if (await act('removeReward', id)) toast('Removed');
+async function saveRewards() {
+  if (await act('saveRewardsBulk', draftR.rows)) { draftR = null; render(true); toast('Reward menu saved ✓'); }
 }
+async function leaveOk() {
+  if (!dirty()) return true;
+  if (!await ask('You have unsaved changes. Leave without saving?')) return false;
+  draftT = null; draftR = null; return true;
+}
+async function switchKid(id) { if (id === kid) return; if (await leaveOk()) { kid = id; render(); } }
+async function switchTab(t) { if (t === tab) return; if (await leaveOk()) { tab = t; if (D) render(); } }
 async function saveK(id) {
   if (await act('saveKid', { KidID: id, Emoji: val('ke_' + id), Name: val('kn_' + id), Age: val('ka_' + id), Stage: val('ks_' + id), DailyTarget: val('kt_' + id) })) toast('Saved ✓');
 }
@@ -424,9 +480,17 @@ async function regen(id, name) {
   if (await ask(`Make a new secret link for ${name}? The old link will stop working.`)) if (await act('newCode', id)) toast('New code made 🔄');
 }
 
-document.querySelectorAll('#nav button').forEach(b => b.onclick = () => { tab = b.dataset.t; if (D) render(); });
+document.querySelectorAll('#nav button').forEach(b => b.onclick = () => switchTab(b.dataset.t));
+window.addEventListener('beforeunload', e => { if (dirty() || pending) { e.preventDefault(); e.returnValue = ''; } });
 if (!PCODE) locked();
-else { if (!store('fr.by')) askWho(); load(); }
+else {
+  if (!store('fr.by')) askWho();
+  try {                                                      // show the last saved page at once
+    const s = JSON.parse(store('fr.saved') || 'null');
+    if (s && s.today === new Date().toLocaleDateString('en-CA')) { D = s; after(); }
+  } catch (e) {}
+  load();
+}
 </script>
 <script>if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(function(){});</script>
 </body>
