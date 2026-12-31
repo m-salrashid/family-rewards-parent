@@ -99,6 +99,14 @@
   .total{display:flex;align-items:baseline;gap:10px}
   .total b{font-size:44px;font-weight:900;line-height:1}
   .total small{font-weight:800;color:var(--mute)}
+  .reps{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
+  .rep{position:relative;border:2px solid var(--line);background:var(--card);border-radius:16px;padding:12px 12px 10px;text-align:left;cursor:pointer;min-height:92px}
+  .rep b{display:block;font-weight:800;padding-right:30px}
+  .rep .cnt{display:inline-block;margin-top:8px;font-weight:900;color:var(--mute)}
+  .rep.on{border-color:var(--orange);background:var(--orange-soft)}
+  .rep.on .cnt{color:var(--orange)}
+  .rep .minus{position:absolute;top:8px;right:8px;width:30px;height:30px;border-radius:50%;border:0;background:#fff;font-weight:900;font-size:18px;line-height:1;box-shadow:0 1px 0 var(--line);cursor:pointer}
+  .rep:active{transform:scale(.97)}
   .lock{text-align:center;padding:50px 20px}
   .lock .big{font-size:56px}
   #boot{text-align:center;padding:60px 20px;color:var(--mute);font-weight:700}
@@ -219,6 +227,23 @@ function tick(taskId) {
     () => { pending--; if (!pending) load(); }));
 }
 
+const countOf = id => D.done.filter(x => x === kid + '|' + id).length;
+// Ad-hoc task: each tap adds the points once more; − takes one tap off
+function rep(taskId, delta) {
+  const key = kid + '|' + taskId, k = K(), t = D.tasks.find(x => x.TaskID === taskId);
+  if (!t) return;
+  if (delta < 0) { const i = D.done.lastIndexOf(key); if (i < 0) return; D.done = D.done.slice(0, i).concat(D.done.slice(i + 1)); }
+  else D.done = D.done.concat(key);
+  const d = delta > 0 ? n(t.Points) : -n(t.Points);
+  k.balance += d; k.dayPts += d;
+  render(true);
+  const kidId = kid, date = D.date;
+  pending++;
+  tickQ = tickQ.then(() => call('repeatTask', kidId, taskId, date, delta).then(
+    r => { pending--; if (!pending && r.date === viewDate && !dirty()) { D = r; after(true); } },
+    () => { pending--; if (!pending) load(); }));
+}
+
 /* ---------- ui helpers ---------- */
 let tt;
 function toast(msg) { const t = $('#toast'); t.textContent = msg; t.className = 'show'; clearTimeout(tt); tt = setTimeout(() => t.className = '', 2600); }
@@ -256,6 +281,7 @@ const VIEWS = {
   /* ===== TODAY ===== */
   today() {
     const k = K(), tasks = D.tasks.filter(t => t.KidID === kid), isToday = D.date === D.today;
+    const daily = tasks.filter(t => t.Kind !== 'Repeat'), adhoc = tasks.filter(t => t.Kind === 'Repeat');
     const target = n(k.DailyTarget);
     const prog = target ? `<div class="bar"><i style="width:${Math.min(100, k.dayPts / target * 100)}%"></i></div>
       <p class="note">${k.dayPts >= target ? '🎉 Daily target reached!' : (target - k.dayPts) + ' more to reach today\'s target of ' + target}</p>` : '';
@@ -269,12 +295,19 @@ const VIEWS = {
         <div class="total"><b>⭐ ${k.balance}</b><small>total points</small></div>
         <p class="note">+${k.dayPts} earned ${isToday ? 'today' : 'on this day'}. Rewards and Team Jar gifts are taken off the total.</p>${prog}
       </div>
-      <h3>${esc(k.Name)}'s tasks · tap to tick</h3>
-      ${tasks.length ? tasks.map(t => {
+      ${!tasks.length ? `<div class="card empty">No tasks yet. Add some in 📝 Tasks.</div>` : ''}
+      ${daily.length ? `<h3>✅ Daily checklist · tap to tick</h3>` + daily.map(t => {
         const done = D.done.includes(kid + '|' + t.TaskID);
         return `<button class="task ${done ? 'done' : ''}" onclick="tick('${t.TaskID}')">
           <div class="tick">${done ? '✓' : ''}</div><span>${esc(t.Task)}</span><div class="pts">+${t.Points}</div></button>`;
-      }).join('') : `<div class="card empty">No tasks yet. Add some in 📝 Tasks.</div>`}`;
+      }).join('') : ''}
+      ${adhoc.length ? `<h3>🔁 Ad-hoc tasks · tap each time it's done</h3><div class="reps">` + adhoc.map(t => {
+        const c = countOf(t.TaskID);
+        return `<div class="rep ${c ? 'on' : ''}" onclick="rep('${t.TaskID}',1)">
+          <b>${esc(t.Task)}</b>
+          ${c ? `<button class="minus" title="Take one off" onclick="event.stopPropagation();rep('${t.TaskID}',-1)">−</button>` : ''}
+          <span class="cnt">${c ? '×' + c + ' · +' + c * n(t.Points) : '+' + t.Points + ' each'}</span></div>`;
+      }).join('') + `</div>` : ''}`;
   },
 
   /* ===== REDEEM (solo rewards) ===== */
@@ -326,12 +359,13 @@ const VIEWS = {
     const k = K(), dt = taskDraft();
     return `
       <div class="card ed"><h2>📝 ${esc(k.Name)}'s task list</h2>
-        ${dt.rows.map((t, i) => `<div class="item">
+        ${dt.rows.map((t, i) => `<div class="item rwi">
           <input class="grow" value="${esc(t.Task)}" placeholder="Task name" oninput="editT(${i},'Task',this.value)">
-          <input class="w-num" type="number" min="1" inputmode="numeric" value="${esc(t.Points)}" placeholder="pts" oninput="editT(${i},'Points',this.value)">
-          <button class="icon" title="Remove" onclick="dropT(${i})">✕</button></div>`).join('') || '<div class="empty">No tasks. Tap + Add task.</div>'}
+          <button class="icon" title="Remove" onclick="dropT(${i})">✕</button>
+          <div class="sub" style="padding-left:0"><input class="w-num" type="number" min="1" inputmode="numeric" value="${esc(t.Points)}" placeholder="pts" oninput="editT(${i},'Points',this.value)">
+            <select class="grow" onchange="editT(${i},'Kind',this.value)"><option value="Daily" ${t.Kind !== 'Repeat' ? 'selected' : ''}>✅ Daily checklist</option><option value="Repeat" ${t.Kind === 'Repeat' ? 'selected' : ''}>🔁 Ad-hoc (tap many times)</option></select></div></div>`).join('') || '<div class="empty">No tasks. Tap + Add task.</div>'}
         <button class="addrow" onclick="addT()">+ Add task</button>
-        <p class="note">Edit as many as you like, then tap Save all. New points count from the next tick.</p>
+        <p class="note">✅ Daily = once a day, tick/untick. 🔁 Ad-hoc = tap each time it's done. Edit as many as you like, then tap Save all. New points count from the next tap.</p>
         ${dt.dirty ? saveBar('saveTasks()', 'cancelT()') : ''}
       </div>`;
   },
@@ -418,7 +452,7 @@ async function undoIt(kind, id) {
 let draftT = null, draftR = null;
 function taskDraft() {
   if (!draftT || draftT.kid !== kid)
-    draftT = { kid: kid, dirty: false, rows: D.tasks.filter(t => t.KidID === kid).map(t => ({ TaskID: t.TaskID, Task: t.Task, Points: t.Points })) };
+    draftT = { kid: kid, dirty: false, rows: D.tasks.filter(t => t.KidID === kid).map(t => ({ TaskID: t.TaskID, Task: t.Task, Points: t.Points, Kind: t.Kind || 'Daily' })) };
   return draftT;
 }
 function rewardDraft() {
@@ -441,7 +475,7 @@ function editT(i, f, v) { draftT.rows[i][f] = v; markT(); }
 function editR(i, f, v) { draftR.rows[i][f] = v; markR(); }
 function dropT(i) { draftT.rows.splice(i, 1); draftT.dirty = true; render(true); }
 function dropR(i) { draftR.rows.splice(i, 1); draftR.dirty = true; render(true); }
-function addT() { draftT.rows.push({ Task: '', Points: '' }); draftT.dirty = true; render(true); focusLast(); }
+function addT() { draftT.rows.push({ Task: '', Points: '', Kind: 'Daily' }); draftT.dirty = true; render(true); focusLast(); }
 function addR() { draftR.rows.push({ Emoji: '🎁', Reward: '', Cost: '', Type: 'Solo' }); draftR.dirty = true; render(true); focusLast(); }
 function focusLast() { const f = document.querySelectorAll('.ed .item input.grow'); if (f.length) f[f.length - 1].focus(); }
 function cancelT() { draftT = null; render(true); }
